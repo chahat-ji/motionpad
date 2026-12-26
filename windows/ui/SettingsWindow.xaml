@@ -794,6 +794,56 @@
             <Button x:Name="QuitButton" Grid.Column="2" Content="Quit Motion Pad"/>
           </Grid>
         </Border>
+
+        <!-- ===== Credits footer ===== -->
+        <StackPanel HorizontalAlignment="Center" Margin="0,18,0,6">
+          <TextBlock Text="Made in India &#xB7; Developer: Chahat" FontSize="12"
+                     Foreground="{DynamicResource TextSecondary}" HorizontalAlignment="Center"/>
+          <Button x:Name="GitHubLinkButton" Content="GitHub" Cursor="Hand"
+                  HorizontalAlignment="Center" Margin="0,4,0,10" Padding="4,1,4,1"
+                  ToolTip="https://github.com/chahat-ji/motionpad">
+            <Button.Template>
+              <ControlTemplate TargetType="Button">
+                <TextBlock x:Name="Lbl" Text="{TemplateBinding Content}" FontSize="12" FontWeight="SemiBold"
+                           Foreground="{DynamicResource Accent}"/>
+                <ControlTemplate.Triggers>
+                  <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Lbl" Property="TextDecorations" Value="Underline"/>
+                  </Trigger>
+                  <Trigger Property="IsPressed" Value="True">
+                    <Setter Property="Opacity" Value="0.72"/>
+                  </Trigger>
+                </ControlTemplate.Triggers>
+              </ControlTemplate>
+            </Button.Template>
+          </Button>
+          <Button x:Name="KoFiButton" Cursor="Hand" HorizontalAlignment="Center"
+                  ToolTip="Support Motion Pad on Ko-fi (ko-fi.com/chahat01)">
+            <Button.Template>
+              <ControlTemplate TargetType="Button">
+                <Border x:Name="Bd" CornerRadius="16" Padding="15,7,15,7" Background="#FFFF5E5B">
+                  <StackPanel Orientation="Horizontal" HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <Viewbox Width="13" Height="13" Margin="0,0,7,0" VerticalAlignment="Center">
+                      <Canvas Width="24" Height="24">
+                        <Path Fill="#FFFFFFFF" Data="M2,7 L17,7 L17,15 C17,18.31 14.31,21 11,21 L8,21 C4.69,21 2,18.31 2,15 Z M17,9 L19.5,9 C21.43,9 23,10.57 23,12.5 C23,14.43 21.43,16 19.5,16 L17,16 L17,14 L19.5,14 C20.33,14 21,13.33 21,12.5 C21,11.67 20.33,11 19.5,11 L17,11 Z"/>
+                        <Path Stroke="#FFFFFFFF" StrokeThickness="1.8" StrokeStartLineCap="Round" StrokeEndLineCap="Round" Data="M6.5,2.5 L6.5,4.8 M10,1.5 L10,4.8 M13.5,2.5 L13.5,4.8"/>
+                      </Canvas>
+                    </Viewbox>
+                    <TextBlock Text="Buy me a coffee" FontSize="12.5" FontWeight="SemiBold" Foreground="#FFFFFFFF" VerticalAlignment="Center"/>
+                  </StackPanel>
+                </Border>
+                <ControlTemplate.Triggers>
+                  <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Bd" Property="Opacity" Value="0.9"/>
+                  </Trigger>
+                  <Trigger Property="IsPressed" Value="True">
+                    <Setter TargetName="Bd" Property="Opacity" Value="0.78"/>
+                  </Trigger>
+                </ControlTemplate.Triggers>
+              </ControlTemplate>
+            </Button.Template>
+          </Button>
+        </StackPanel>
       </StackPanel>
     </ScrollViewer>
   </DockPanel>

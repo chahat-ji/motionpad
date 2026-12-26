@@ -278,13 +278,34 @@ struct SettingsWindowView: View {
                     updatesAndResetSection
 
                     // Credits footer
-                    VStack(spacing: 3) {
-                        Text("Made in India · Developer: Chahat")
-                            .font(.system(size: 11, weight: .medium))
-                            .foregroundStyle(.secondary)
-                        Link("GitHub — chahat-ji/motionpad", destination: URL(string: "https://github.com/chahat-ji/motionpad")!)
-                            .font(.system(size: 11, weight: .semibold))
-                            .foregroundStyle(MotionPadTheme.accent)
+                    VStack(spacing: 8) {
+                        VStack(spacing: 3) {
+                            Text("Made in India · Developer: Chahat")
+                                .font(.system(size: 11, weight: .medium))
+                                .foregroundStyle(.secondary)
+                            Link("GitHub", destination: URL(string: "https://github.com/chahat-ji/motionpad")!)
+                                .font(.system(size: 11, weight: .semibold))
+                                .foregroundStyle(MotionPadTheme.accent)
+                        }
+                        Link(destination: URL(string: "https://ko-fi.com/chahat01")!) {
+                            HStack(spacing: 6) {
+                                Image(systemName: "cup.and.saucer.fill")
+                                    .font(.system(size: 11, weight: .semibold))
+                                Text("Buy me a coffee")
+                                    .font(.system(size: 11.5, weight: .semibold))
+                            }
+                            .foregroundStyle(.white)
+                            .padding(.horizontal, 14)
+                            .padding(.vertical, 6)
+                            .background(
+                                Capsule()
+                                    .fill(Color(red: 1.0, green: 0.369, blue: 0.357))
+                            )
+                            .shadow(color: Color(red: 1.0, green: 0.369, blue: 0.357).opacity(0.28), radius: 6, y: 2)
+                        }
+                        .buttonStyle(.plain)
+                        .help("Support Motion Pad on Ko-fi (ko-fi.com/chahat01)")
+                        .accessibilityLabel("Buy me a coffee on Ko-fi")
                     }
                     .frame(maxWidth: .infinity)
                     .padding(.vertical, 6)

@@ -231,6 +231,12 @@ namespace MotionPad
             Button quitButton = Find<Button>("QuitButton");
             if (quitButton != null)
                 quitButton.Click += delegate { if (quit != null) quit(); };
+            Button githubButton = Find<Button>("GitHubLinkButton");
+            if (githubButton != null)
+                githubButton.Click += delegate { CustomActions.OpenUrl("https://github.com/chahat-ji/motionpad"); };
+            Button kofiButton = Find<Button>("KoFiButton");
+            if (kofiButton != null)
+                kofiButton.Click += delegate { CustomActions.OpenUrl("https://ko-fi.com/chahat01"); };
 
             BuildCorners();
             BuildHudButtons();
