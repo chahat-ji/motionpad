@@ -13,9 +13,9 @@ Tiny, zero-dependency, native apps for **macOS** and **Windows**.
 
 [![Website](https://img.shields.io/badge/Website-motionpad--pro.vercel.app-1996FF?style=for-the-badge&logo=vercel&logoColor=white)](https://motionpad-pro.vercel.app)
 &nbsp;&nbsp;
-[![Download for macOS](https://img.shields.io/badge/Download_for_macOS-.dmg_(v2.1.1)-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/chahat-ji/motionpad/releases/latest)
+[![Download for macOS](https://img.shields.io/badge/Download_for_macOS-.dmg_(v2.1.2)-000000?style=for-the-badge&logo=apple&logoColor=white)](https://github.com/chahat-ji/motionpad/releases/latest)
 &nbsp;&nbsp;
-[![Download for Windows](https://img.shields.io/badge/Download_for_Windows-.exe_(v2.1.1)-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/chahat-ji/motionpad/releases/latest)
+[![Download for Windows](https://img.shields.io/badge/Download_for_Windows-.exe_(v2.1.2)-0078D4?style=for-the-badge&logo=windows&logoColor=white)](https://github.com/chahat-ji/motionpad/releases/latest)
 &nbsp;&nbsp;
 [![Buy Me a Coffee](https://img.shields.io/badge/Buy_Me_a_Coffee-Ko--fi-FF5E5B?style=for-the-badge&logo=kofi&logoColor=white)](https://ko-fi.com/chahat01)
 

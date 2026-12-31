@@ -56,6 +56,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSWindowDelegate, NSMe
             object: nil,
             queue: .main
         ) { [weak self] _ in
+            self?.system.reopenHIDConnection()
             self?.refreshTrackpads()
             self?.refreshLevels()
         }

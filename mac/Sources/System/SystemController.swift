@@ -57,6 +57,7 @@ public final class SystemController {
     private var cachedBrightness: Double = 0.6
     private var cachedKeyLight: Double = 0.4
     private var hidConnect: io_connect_t = 0
+    private let hidLock = NSLock()
     private var brightnessTarget: Double = 0.6
     private var brightnessRampToken: UInt64 = 0
     private let brightnessQueue = DispatchQueue(label: "com.local.motionpad.brightness", qos: .userInteractive)
@@ -98,6 +99,16 @@ public final class SystemController {
         if IOServiceOpen(service, mach_task_self_, UInt32(kIOHIDParamConnectType), &conn) == KERN_SUCCESS {
             hidConnect = conn
         }
+    }
+
+    public func reopenHIDConnection() {
+        hidLock.lock()
+        defer { hidLock.unlock() }
+        if hidConnect != 0 {
+            IOServiceClose(hidConnect)
+            hidConnect = 0
+        }
+        openHIDSystem()
     }
 
     // MARK: - Dynamic Private Framework Loaders
@@ -219,6 +230,11 @@ public final class SystemController {
         if postMediaKey {
             let key: Int32 = delta >= 0 ? NX_KEYTYPE_SOUND_UP : NX_KEYTYPE_SOUND_DOWN
             postSystemKey(key, quarterStep: quarterStep)
+            if next <= 0.001 && !readMuted() {
+                setMuted(true)
+            } else if delta > 0 && readMuted() {
+                setMuted(false)
+            }
         } else {
             setVolume(next)
         }
@@ -236,7 +252,11 @@ public final class SystemController {
             mElement: kAudioObjectPropertyElementMain
         )
         AudioObjectSetPropertyData(device, &address, 0, nil, size, &vol)
-        if vol > 0.001 && readMuted() {
+        if vol <= 0.001 {
+            if !readMuted() {
+                setMuted(true)
+            }
+        } else if readMuted() {
             setMuted(false)
         }
     }
@@ -967,16 +987,28 @@ public final class SystemController {
     }
 
     private func postHIDSystemKey(_ key: Int32, quarterStep: Bool = false) -> Bool {
-        guard hidConnect != 0 else { return false }
         let modFlags: UInt32 = quarterStep ? UInt32(NX_SHIFTMASK | NX_ALTERNATEMASK) : 0
-        func send(down: Bool) -> kern_return_t {
+        func send(conn: io_connect_t, down: Bool) -> kern_return_t {
             var event = NXEventData()
             event.compound.subType = Int16(NX_SUBTYPE_AUX_CONTROL_BUTTONS)
             event.compound.misc.L.0 = (key << 16) | (down ? 0xa00 : 0xb00)
             let loc = IOGPoint(x: 0, y: 0)
-            return IOHIDPostEvent(hidConnect, UInt32(NX_SYSDEFINED), loc, &event, UInt32(kNXEventDataVersion), modFlags, 0)
+            return IOHIDPostEvent(conn, UInt32(NX_SYSDEFINED), loc, &event, UInt32(kNXEventDataVersion), modFlags, 0)
         }
-        return send(down: true) == KERN_SUCCESS && send(down: false) == KERN_SUCCESS
+
+        for attempt in 0..<2 {
+            hidLock.lock()
+            let conn = hidConnect
+            hidLock.unlock()
+
+            if conn != 0 && send(conn: conn, down: true) == KERN_SUCCESS && send(conn: conn, down: false) == KERN_SUCCESS {
+                return true
+            }
+            if attempt == 0 {
+                reopenHIDConnection()
+            }
+        }
+        return false
     }
 
     private func postKeyCombo(keyCode: CGKeyCode, flags: CGEventFlags) {

@@ -86,22 +86,47 @@ public final class EdgeHUDController {
     private static let showDuration: TimeInterval = 0.34
     private static let hideDuration: TimeInterval = 0.28
     private static let panelInset: CGFloat = 24
+    private static let hudWindowLevel = NSWindow.Level(rawValue: Int(CGWindowLevelForKey(.assistiveTechHighWindow)))
+    private static let hudCollectionBehavior: NSWindow.CollectionBehavior = [
+        .canJoinAllSpaces,
+        .fullScreenAuxiliary,
+        .ignoresCycle,
+        .transient
+    ]
 
     private var panel: NSPanel?
     private let model = HUDModel()
     private var hideWorkItem: DispatchWorkItem?
     private var orderOutWorkItem: DispatchWorkItem?
+    private var wakeResetWorkItem: DispatchWorkItem?
     private var presentationGeneration: UInt64 = 0
+    private var sleepObserver: NSObjectProtocol?
     private var wakeObserver: NSObjectProtocol?
+    private var spaceObserver: NSObjectProtocol?
     private var screenObserver: NSObjectProtocol?
 
     public init() {
-        wakeObserver = NSWorkspace.shared.notificationCenter.addObserver(
+        let wsCenter = NSWorkspace.shared.notificationCenter
+        sleepObserver = wsCenter.addObserver(
+            forName: NSWorkspace.willSleepNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.cancelTimersAndHide()
+        }
+        wakeObserver = wsCenter.addObserver(
             forName: NSWorkspace.didWakeNotification,
             object: nil,
             queue: .main
         ) { [weak self] _ in
-            self?.resetPanel()
+            self?.scheduleWakeReset()
+        }
+        spaceObserver = wsCenter.addObserver(
+            forName: NSWorkspace.activeSpaceDidChangeNotification,
+            object: nil,
+            queue: .main
+        ) { [weak self] _ in
+            self?.handleSpaceChange()
         }
         screenObserver = NotificationCenter.default.addObserver(
             forName: NSApplication.didChangeScreenParametersNotification,
@@ -113,15 +138,60 @@ public final class EdgeHUDController {
     }
 
     deinit {
-        if let wakeObserver { NSWorkspace.shared.notificationCenter.removeObserver(wakeObserver) }
+        let wsCenter = NSWorkspace.shared.notificationCenter
+        if let sleepObserver { wsCenter.removeObserver(sleepObserver) }
+        if let wakeObserver { wsCenter.removeObserver(wakeObserver) }
+        if let spaceObserver { wsCenter.removeObserver(spaceObserver) }
         if let screenObserver { NotificationCenter.default.removeObserver(screenObserver) }
     }
 
-    private func resetPanel() {
+    private func cancelTimersAndHide() {
+        presentationGeneration &+= 1
         hideWorkItem?.cancel()
         orderOutWorkItem?.cancel()
+        wakeResetWorkItem?.cancel()
         hideWorkItem = nil
         orderOutWorkItem = nil
+        wakeResetWorkItem = nil
+        panel?.orderOut(nil)
+        model.genieProgress = 0
+    }
+
+    private func scheduleWakeReset() {
+        resetPanel()
+        let item = DispatchWorkItem { [weak self] in
+            guard let self else { return }
+            self.wakeResetWorkItem = nil
+            // Only rebuild if no HUD is currently visible on screen.
+            if self.hideWorkItem == nil {
+                self.resetPanel()
+            }
+        }
+        wakeResetWorkItem = item
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.75, execute: item)
+    }
+
+    private func handleSpaceChange() {
+        guard let panel else { return }
+        panel.collectionBehavior = Self.hudCollectionBehavior
+        panel.level = Self.hudWindowLevel
+        if hideWorkItem != nil {
+            positionTopMiddle(panel: panel)
+            panel.alphaValue = 1
+            panel.orderFrontRegardless()
+        } else {
+            panel.orderOut(nil)
+        }
+    }
+
+    private func resetPanel() {
+        presentationGeneration &+= 1
+        hideWorkItem?.cancel()
+        orderOutWorkItem?.cancel()
+        wakeResetWorkItem?.cancel()
+        hideWorkItem = nil
+        orderOutWorkItem = nil
+        wakeResetWorkItem = nil
         panel?.orderOut(nil)
         panel = nil
         model.genieProgress = 0
@@ -153,6 +223,8 @@ public final class EdgeHUDController {
 
             self.hideWorkItem?.cancel()
             self.orderOutWorkItem?.cancel()
+            self.wakeResetWorkItem?.cancel()
+            self.wakeResetWorkItem = nil
 
             self.model.title = title
             self.model.symbol = symbol
@@ -190,7 +262,8 @@ public final class EdgeHUDController {
             // Always re-assert visibility, level, and alpha so space switches, fullscreen apps,
             // or sleep/wake can never leave the HUD stuck hidden or behind other windows.
             let wasHidden = !panel.isVisible || self.model.genieProgress < 0.05
-            panel.level = .statusBar
+            panel.collectionBehavior = Self.hudCollectionBehavior
+            panel.level = Self.hudWindowLevel
             panel.alphaValue = 1
             if wasHidden {
                 var tx = Transaction(animation: nil)
@@ -198,11 +271,19 @@ public final class EdgeHUDController {
                 withTransaction(tx) {
                     self.model.genieProgress = 0
                 }
-            }
-            panel.orderFrontRegardless()
-
-            withAnimation(.timingCurve(0.18, 0.92, 0.24, 1.0, duration: Self.showDuration)) {
-                self.model.genieProgress = 1
+                panel.orderFrontRegardless()
+                // Animate on the next main runloop turn so SwiftUI never coalesces 0 -> 1 on a newly created panel.
+                DispatchQueue.main.async { [weak self] in
+                    guard let self, self.presentationGeneration == gen else { return }
+                    withAnimation(.timingCurve(0.18, 0.92, 0.24, 1.0, duration: Self.showDuration)) {
+                        self.model.genieProgress = 1
+                    }
+                }
+            } else {
+                panel.orderFrontRegardless()
+                withAnimation(.timingCurve(0.18, 0.92, 0.24, 1.0, duration: Self.showDuration)) {
+                    self.model.genieProgress = 1
+                }
             }
 
             let hideItem = DispatchWorkItem { [weak self, weak panel] in
@@ -236,12 +317,12 @@ public final class EdgeHUDController {
             defer: false
         )
         p.isFloatingPanel = true
-        p.level = .statusBar
+        p.level = Self.hudWindowLevel
         p.backgroundColor = .clear
         p.isOpaque = false
         p.hasShadow = false // SwiftUI draws the crisp shadow so it warps smoothly with the genie effect
         p.ignoresMouseEvents = true
-        p.collectionBehavior = [.canJoinAllSpaces, .fullScreenAuxiliary, .stationary, .ignoresCycle]
+        p.collectionBehavior = Self.hudCollectionBehavior
         p.contentView = NSHostingView(rootView: EdgeHUDView(model: model, settings: AppSettings.shared, inset: Self.panelInset))
         panel = p
         return p
@@ -253,8 +334,16 @@ public final class EdgeHUDController {
             ?? NSScreen.main
             ?? NSScreen.screens.first
         guard let screen else { return }
+        let frame = screen.frame
+        let targetFrame = screen.visibleFrame.isEmpty ? frame : screen.visibleFrame
         // Compensate for transparent panel inset so the card rests cleanly 14 pt below the menu bar.
-        let origin = Self.topMiddleOrigin(for: panel.frame.size, in: screen.visibleFrame, topPadding: 14 - Self.panelInset)
+        var origin = Self.topMiddleOrigin(for: panel.frame.size, in: targetFrame, topPadding: 14 - Self.panelInset)
+        let minX = frame.minX - Self.panelInset
+        let maxX = frame.maxX - panel.frame.size.width + Self.panelInset
+        let minY = frame.minY - Self.panelInset
+        let maxY = frame.maxY - panel.frame.size.height + Self.panelInset
+        origin.x = min(max(origin.x, minX), max(minX, maxX))
+        origin.y = min(max(origin.y, minY), max(minY, maxY))
         panel.setFrameOrigin(origin)
     }
 }

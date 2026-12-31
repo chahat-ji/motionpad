@@ -40,12 +40,18 @@ public final class GestureEngine {
     private var lastGuideFingerUpdate: TimeInterval = 0
     private var lastGuideFingerWasActive = false
 
-    // Double-tap tracking (corners + bottom media middle)
+    // Double-tap tracking (corners + media strip)
+    public enum MediaStripZone: Equatable {
+        case previous
+        case playPause
+        case next
+    }
     private var lastCornerTap: (corner: TrackpadCorner, time: TimeInterval)?
-    private var lastMediaMiddleTapTime: TimeInterval = 0
+    private var lastMediaTap: (zone: MediaStripZone, time: TimeInterval)?
 
     public static let cornerZone: Float = 0.14
-    private static let doubleTapInterval: TimeInterval = 0.40
+    public static let mediaCornerMargin: Float = 0.04
+    public static let doubleTapInterval: TimeInterval = 0.40
     private static let tapMoveTolerance: Float = 0.06
     private static let mediaSwipeThreshold: Float = 0.14
     public static let angleCheckDeadzone: Float = 0.008
@@ -86,6 +92,39 @@ public final class GestureEngine {
         if inLeft && inBottom { return .bottomLeft }
         if inRight && inBottom { return .bottomRight }
         return nil
+    }
+
+    public static func classifyMediaStripZone(
+        x: Float,
+        cornersEnabled: Bool,
+        cornerZone: Float = cornerZone,
+        cornerMargin: Float = mediaCornerMargin
+    ) -> MediaStripZone? {
+        if cornersEnabled {
+            let excluded = cornerZone + cornerMargin
+            if x <= excluded || x >= 1.0 - excluded {
+                return nil
+            }
+        }
+        if x < 0.36 { return .previous }
+        if x > 0.64 { return .next }
+        return .playPause
+    }
+
+    public static func evaluateMediaStripTap(
+        zone: MediaStripZone,
+        now: TimeInterval,
+        previousTap: (zone: MediaStripZone, time: TimeInterval)?,
+        requireDoubleTap: Bool,
+        interval: TimeInterval = doubleTapInterval
+    ) -> (shouldTrigger: Bool, nextTap: (zone: MediaStripZone, time: TimeInterval)?) {
+        guard requireDoubleTap else {
+            return (true, nil)
+        }
+        if let prev = previousTap, prev.zone == zone, now - prev.time <= interval {
+            return (true, nil)
+        }
+        return (false, (zone, now))
     }
 
     public static func classifyEdge(
@@ -360,6 +399,7 @@ public final class GestureEngine {
 
             engagedSlide = true
             lastCornerTap = nil
+            lastMediaTap = nil
             if settings.holdPointer {
                 cursorLocker.lock(hideCursor: true)
                 didLockCursor = true
@@ -529,7 +569,30 @@ public final class GestureEngine {
     }
 
     private func handleMediaStripTap(x: Float, now: TimeInterval, edge: TrackpadEdge) {
-        if x < 0.34 {
+        guard let zone = Self.classifyMediaStripZone(x: x, cornersEnabled: settings.cornersEnabled) else {
+            lastMediaTap = nil
+            return
+        }
+
+        let requireDoubleTap: Bool
+        switch zone {
+        case .previous, .next:
+            requireDoubleTap = true
+        case .playPause:
+            requireDoubleTap = settings.mediaDoubleTapMiddle
+        }
+
+        let result = Self.evaluateMediaStripTap(
+            zone: zone,
+            now: now,
+            previousTap: lastMediaTap,
+            requireDoubleTap: requireDoubleTap
+        )
+        lastMediaTap = result.nextTap
+        guard result.shouldTrigger else { return }
+
+        switch zone {
+        case .previous:
             system.skipTrack(forward: false)
             fireFeedbackTick()
             let snap = system.latestNowPlaying
@@ -546,7 +609,7 @@ public final class GestureEngine {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
                 self?.system.refreshNowPlaying()
             }
-        } else if x > 0.66 {
+        case .next:
             system.skipTrack(forward: true)
             fireFeedbackTick()
             let snap = system.latestNowPlaying
@@ -563,19 +626,9 @@ public final class GestureEngine {
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [weak self] in
                 self?.system.refreshNowPlaying()
             }
-        } else {
-            if settings.mediaDoubleTapMiddle {
-                if now - lastMediaMiddleTapTime <= Self.doubleTapInterval {
-                    lastMediaMiddleTapTime = 0
-                    fireFeedbackTick()
-                    triggerPlayPauseHUD(edge: edge, performToggle: true)
-                } else {
-                    lastMediaMiddleTapTime = now
-                }
-            } else {
-                fireFeedbackTick()
-                triggerPlayPauseHUD(edge: edge, performToggle: true)
-            }
+        case .playPause:
+            fireFeedbackTick()
+            triggerPlayPauseHUD(edge: edge, performToggle: true)
         }
     }
 
